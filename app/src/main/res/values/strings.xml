@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">CourtPulse</string>
+    <string name="hero_tagline">Tennis &amp; Padel Scoreboard</string>
+    <string name="nav_play">Play</string>
+    <string name="nav_history">History</string>
+    <string name="nav_rules">Rules</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_hero_banner">Floodlit tennis and padel court at night</string>
+    <string name="cd_empty_history">Illustrated court outline</string>
+    <string name="cd_undo_point">Undo last point</string>
+    <string name="cd_fault">Record service fault</string>
+    <string name="cd_swap_ends">Swap court sides</string>
+    <string name="cd_switch_server">Switch server</string>
+    <string name="cd_live_stats">Open live match statistics</string>
+    <string name="cd_more_options">More match options</string>
+    <string name="cd_share_match">Share match summary</string>
+    <string name="cd_delete_match">Delete saved match</string>
+    <string name="cd_serve_indicator">Serving</string>
+    <string name="cd_pause_timer">Pause or resume timer</string>
+    <string name="empty_history_title">No matches logged yet</string>
+    <string name="empty_history_subtitle">Start a Tennis or Padel match and your full stats, momentum, and scores will be saved right here on your device.</string>
+</resources>

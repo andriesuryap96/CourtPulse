@@ -1,0 +1,6 @@
+{
+  "name": "CourtPulse",
+  "description": "High-contrast dark-mode Tennis & Padel scorekeeper with split-screen tap scoring, flexible recreational game & tiebreak modes, FIP Star Point & Golden Point rules, live serve tracking, stats, and local Room match history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
