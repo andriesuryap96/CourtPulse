@@ -29,7 +29,10 @@ import com.example.ui.components.StatusPill
 import com.example.ui.theme.BarlowCondensedFamily
 
 @Composable
-fun RulesScreen(modifier: Modifier = Modifier) {
+fun RulesScreen(
+    accountSyncViewModel: AccountSyncViewModel,
+    modifier: Modifier = Modifier
+) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -46,7 +49,7 @@ fun RulesScreen(modifier: Modifier = Modifier) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "COURTSIDE RULES",
+                        text = "RULES & CLOUD",
                         fontFamily = BarlowCondensedFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 36.sp,
@@ -54,11 +57,29 @@ fun RulesScreen(modifier: Modifier = Modifier) {
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Quick reference for Tennis, Padel, and recreational formats.",
+                        text = "Scoring rules, tournament formats, voice calls & optional organizer sync.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+
+            item {
+                AccountSyncCard(viewModel = accountSyncViewModel)
+            }
+
+            item {
+                RulesCard(
+                    badge = "EVENTS & ROTATIONS",
+                    accent = MaterialTheme.colorScheme.primary,
+                    title = "Americano, Mexicano & Tournaments",
+                    rows = listOf(
+                        "Americano (Ind. / Team)" to "Balanced social rotation minimizing repeat partners & opponents across all courts, with fair bye rotation and optional average-points bye compensation.",
+                        "Mexicano (Ind. / Team)" to "Dynamic live-seeded rounds: players or teams are ranked after each round and paired 1+4 vs 2+3 on each court for closer, more competitive matches.",
+                        "Round Robin & Groups → KO" to "Circle-method schedules ensure every entry plays fairly. Lock Groups to auto-cross-seed A1 vs B2 (plus optional 3rd-place playoff).",
+                        "Fixed Mixed Partner (M+F)" to "Pairs stay locked as Male + Female. On deciding Golden or Star Points in mixed doubles, the receiver must be the same gender as the server."
+                    )
+                )
             }
 
             item {

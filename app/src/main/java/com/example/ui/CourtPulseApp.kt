@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.SportsTennis
-import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.SportsTennis
 import androidx.compose.material3.Icon
@@ -46,27 +48,47 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.R
+import com.example.data.EventRepository
 import com.example.data.MatchRepository
+import com.example.data.PlayerRepository
+import com.example.data.local.PreferencesManager
+import com.example.data.remote.SupabaseClient
 import com.example.model.Sport
+import com.example.ui.events.EventDetailScreen
+import com.example.ui.events.EventDetailViewModel
+import com.example.ui.events.EventSetupScreen
+import com.example.ui.events.EventSetupViewModel
+import com.example.ui.events.EventsHubScreen
+import com.example.ui.events.EventsHubViewModel
 import com.example.ui.history.HistoryScreen
 import com.example.ui.history.HistoryViewModel
 import com.example.ui.home.HomeScreen
 import com.example.ui.home.HomeViewModel
 import com.example.ui.match.LiveMatchScreen
 import com.example.ui.match.MatchViewModel
+import com.example.ui.players.PlayersScreen
+import com.example.ui.players.PlayersViewModel
+import com.example.ui.rules.AccountSyncViewModel
 import com.example.ui.rules.RulesScreen
 import com.example.ui.setup.SetupScreen
 import com.example.ui.setup.SetupViewModel
+import com.example.ui.spectator.SpectatorScreen
+import com.example.ui.spectator.SpectatorViewModel
 import com.example.ui.summary.SummaryScreen
 import com.example.ui.summary.SummaryViewModel
 import com.example.ui.theme.ObsidianNight
 
 const val ROUTE_HOME = "home"
-const val ROUTE_HISTORY = "history"
+const val ROUTE_EVENTS = "events"
+const val ROUTE_PLAYERS = "players"
 const val ROUTE_RULES = "rules"
+const val ROUTE_HISTORY = "history"
 const val ROUTE_SETUP = "setup?sport={sport}&preset={preset}&rematch={rematch}"
 const val ROUTE_MATCH = "match/{matchId}"
 const val ROUTE_SUMMARY = "summary/{matchId}"
+const val ROUTE_EVENT_SETUP = "event_setup"
+const val ROUTE_EVENT_DETAIL = "event/{eventId}"
+const val ROUTE_SPECTATOR = "spectator/{roomCode}"
 
 private data class TopLevelTab(
     val route: String,
@@ -85,11 +107,18 @@ private val TopLevelTabs = listOf(
         testTag = "nav_tab_play"
     ),
     TopLevelTab(
-        route = ROUTE_HISTORY,
-        labelRes = R.string.nav_history,
-        selectedIcon = Icons.Filled.History,
-        unselectedIcon = Icons.Outlined.History,
-        testTag = "nav_tab_history"
+        route = ROUTE_EVENTS,
+        labelRes = R.string.nav_events,
+        selectedIcon = Icons.Filled.EmojiEvents,
+        unselectedIcon = Icons.Outlined.EmojiEvents,
+        testTag = "nav_tab_events"
+    ),
+    TopLevelTab(
+        route = ROUTE_PLAYERS,
+        labelRes = R.string.nav_players,
+        selectedIcon = Icons.Filled.Groups,
+        unselectedIcon = Icons.Outlined.Groups,
+        testTag = "nav_tab_players"
     ),
     TopLevelTab(
         route = ROUTE_RULES,
@@ -101,22 +130,40 @@ private val TopLevelTabs = listOf(
 )
 
 @Composable
-fun CourtPulseApp(repository: MatchRepository) {
+fun CourtPulseApp(
+    repository: MatchRepository,
+    playerRepository: PlayerRepository,
+    eventRepository: EventRepository,
+    preferencesManager: PreferencesManager,
+    supabaseClient: SupabaseClient
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val showChrome = currentRoute in listOf(ROUTE_HOME, ROUTE_HISTORY, ROUTE_RULES)
+    val showChrome = currentRoute in listOf(ROUTE_HOME, ROUTE_EVENTS, ROUTE_PLAYERS, ROUTE_RULES)
 
-    val viewModelFactory = remember(repository) {
+    val viewModelFactory = remember(repository, playerRepository, eventRepository, preferencesManager, supabaseClient) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 return when (modelClass) {
                     HomeViewModel::class.java -> HomeViewModel(repository) as T
-                    SetupViewModel::class.java -> SetupViewModel(repository) as T
-                    MatchViewModel::class.java -> MatchViewModel(repository) as T
+                    SetupViewModel::class.java -> SetupViewModel(repository, preferencesManager) as T
+                    MatchViewModel::class.java -> MatchViewModel(
+                        repository = repository,
+                        eventRepository = eventRepository,
+                        playerRepository = playerRepository,
+                        supabaseClient = supabaseClient,
+                        preferencesManager = preferencesManager
+                    ) as T
                     SummaryViewModel::class.java -> SummaryViewModel(repository) as T
                     HistoryViewModel::class.java -> HistoryViewModel(repository) as T
+                    EventsHubViewModel::class.java -> EventsHubViewModel(eventRepository) as T
+                    EventSetupViewModel::class.java -> EventSetupViewModel(eventRepository, playerRepository) as T
+                    EventDetailViewModel::class.java -> EventDetailViewModel(eventRepository, supabaseClient, preferencesManager) as T
+                    PlayersViewModel::class.java -> PlayersViewModel(playerRepository, repository) as T
+                    SpectatorViewModel::class.java -> SpectatorViewModel(supabaseClient) as T
+                    AccountSyncViewModel::class.java -> AccountSyncViewModel(supabaseClient, preferencesManager, playerRepository, repository) as T
                     else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
                 }
             }
@@ -126,6 +173,10 @@ fun CourtPulseApp(repository: MatchRepository) {
     val homeViewModel: HomeViewModel = viewModel(factory = viewModelFactory)
     val historyViewModel: HistoryViewModel = viewModel(factory = viewModelFactory)
     val sharedSetupViewModel: SetupViewModel = viewModel(factory = viewModelFactory)
+    val eventsHubViewModel: EventsHubViewModel = viewModel(factory = viewModelFactory)
+    val sharedEventSetupViewModel: EventSetupViewModel = viewModel(factory = viewModelFactory)
+    val playersViewModel: PlayersViewModel = viewModel(factory = viewModelFactory)
+    val accountSyncViewModel: AccountSyncViewModel = viewModel(factory = viewModelFactory)
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
@@ -161,7 +212,70 @@ fun CourtPulseApp(repository: MatchRepository) {
                             navController.navigate("summary/$matchId")
                         },
                         onOpenHistory = {
-                            navigateTopLevel(ROUTE_HISTORY)
+                            navController.navigate(ROUTE_HISTORY)
+                        },
+                        onWatchLiveRoom = { code ->
+                            navController.navigate("spectator/$code")
+                        }
+                    )
+                }
+
+                composable(ROUTE_EVENTS) {
+                    EventsHubScreen(
+                        viewModel = eventsHubViewModel,
+                        onCreateEvent = { presetType ->
+                            presetType?.let { sharedEventSetupViewModel.setEventType(it) }
+                            navController.navigate(ROUTE_EVENT_SETUP)
+                        },
+                        onOpenEvent = { eventId ->
+                            navController.navigate("event/$eventId")
+                        }
+                    )
+                }
+
+                composable(ROUTE_EVENT_SETUP) {
+                    EventSetupScreen(
+                        viewModel = sharedEventSetupViewModel,
+                        onBack = { navController.popBackStack() },
+                        onEventCreated = { eventId ->
+                            navController.navigate("event/$eventId") {
+                                popUpTo(ROUTE_EVENTS) { inclusive = false }
+                            }
+                        }
+                    )
+                }
+
+                composable(
+                    route = ROUTE_EVENT_DETAIL,
+                    arguments = listOf(navArgument("eventId") { type = NavType.LongType })
+                ) { entry ->
+                    val eventId = entry.arguments?.getLong("eventId") ?: return@composable
+                    val detailViewModel: EventDetailViewModel = viewModel(
+                        viewModelStoreOwner = entry,
+                        factory = viewModelFactory
+                    )
+                    LaunchedEffect(eventId) {
+                        detailViewModel.load(eventId)
+                    }
+                    EventDetailScreen(
+                        viewModel = detailViewModel,
+                        supabaseClient = supabaseClient,
+                        onBack = {
+                            if (!navController.popBackStack()) {
+                                navigateTopLevel(ROUTE_EVENTS)
+                            }
+                        },
+                        onLaunchLiveMatch = { matchId ->
+                            navController.navigate("match/$matchId")
+                        }
+                    )
+                }
+
+                composable(ROUTE_PLAYERS) {
+                    PlayersScreen(
+                        viewModel = playersViewModel,
+                        onOpenHistory = {
+                            navController.navigate(ROUTE_HISTORY)
                         }
                     )
                 }
@@ -176,7 +290,25 @@ fun CourtPulseApp(repository: MatchRepository) {
                 }
 
                 composable(ROUTE_RULES) {
-                    RulesScreen()
+                    RulesScreen(accountSyncViewModel = accountSyncViewModel)
+                }
+
+                composable(
+                    route = ROUTE_SPECTATOR,
+                    arguments = listOf(navArgument("roomCode") { type = NavType.StringType })
+                ) { entry ->
+                    val roomCode = entry.arguments?.getString("roomCode") ?: return@composable
+                    val spectatorViewModel: SpectatorViewModel = viewModel(
+                        viewModelStoreOwner = entry,
+                        factory = viewModelFactory
+                    )
+                    LaunchedEffect(roomCode) {
+                        spectatorViewModel.startWatching(roomCode)
+                    }
+                    SpectatorScreen(
+                        viewModel = spectatorViewModel,
+                        onBack = { navController.popBackStack() }
+                    )
                 }
 
                 composable(
@@ -213,7 +345,9 @@ fun CourtPulseApp(repository: MatchRepository) {
                     LiveMatchScreen(
                         viewModel = matchViewModel,
                         onBack = {
-                            navController.popBackStack(ROUTE_HOME, inclusive = false)
+                            if (!navController.popBackStack()) {
+                                navigateTopLevel(ROUTE_HOME)
+                            }
                         },
                         onOpenSummary = { summaryId ->
                             navController.navigate("summary/$summaryId") {

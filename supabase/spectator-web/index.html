@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CourtPulse Live — Read-Only Tournament & Match Viewer</title>
+  <style>
+    :root {
+      --bg: #070B10;
+      --surface: #0F1620;
+      --surface-high: #172130;
+      --outline: #243247;
+      --text: #F2F6FA;
+      --muted: #8FA3B8;
+      --lime: #C8FF00;
+      --cyan: #00D4FF;
+      --amber: #FFB020;
+      --red: #FF4D5E;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      padding: 20px 16px 48px;
+    }
+    .container { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .brand { font-size: 28px; font-weight: 900; letter-spacing: 1px; color: var(--lime); }
+    .subtitle { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+      border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.8px;
+      border: 1px solid var(--outline); background: var(--surface-high); color: var(--muted);
+    }
+    .pill.live { border-color: var(--red); color: var(--red); background: rgba(255,77,94,0.12); }
+    .pill.done { border-color: var(--lime); color: var(--lime); background: rgba(200,255,0,0.12); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .card {
+      background: var(--surface); border: 1px solid var(--outline); border-radius: 18px;
+      padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    input {
+      background: var(--surface-high); border: 1px solid var(--outline); border-radius: 12px;
+      color: var(--text); padding: 11px 14px; font-size: 14px; outline: none; flex: 1; min-width: 140px;
+    }
+    input:focus { border-color: var(--lime); }
+    button {
+      background: var(--lime); color: #070B10; border: none; border-radius: 12px;
+      padding: 11px 18px; font-weight: 800; font-size: 14px; cursor: pointer;
+    }
+    button.secondary { background: var(--surface-high); color: var(--text); border: 1px solid var(--outline); }
+    .tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--outline); padding-bottom: 8px; }
+    .tab {
+      background: transparent; color: var(--muted); border: 1px solid transparent;
+      padding: 8px 14px; border-radius: 10px; font-weight: 700; cursor: pointer;
+    }
+    .tab.active { color: var(--lime); border-color: var(--lime); background: rgba(200,255,0,0.1); }
+    .score-box {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 18px; border-radius: 16px; background: var(--surface-high); border: 1px solid var(--outline);
+    }
+    .score-box.a { border-color: rgba(200,255,0,0.45); }
+    .score-box.b { border-color: rgba(0,212,255,0.45); }
+    .team-name { font-size: 22px; font-weight: 800; }
+    .big-score { font-size: 56px; font-weight: 900; line-height: 1; }
+    .lime { color: var(--lime); }
+    .cyan { color: var(--cyan); }
+    .amber { color: var(--amber); }
+    .banner {
+      background: rgba(255,176,32,0.14); border: 1px solid rgba(255,176,32,0.55);
+      color: var(--amber); padding: 10px 14px; border-radius: 12px; font-weight: 700; font-size: 13px;
+    }
+    .row-card {
+      background: var(--surface-high); border: 1px solid var(--outline); border-radius: 14px;
+      padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .row-top { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); }
+    .match-line { display: flex; justify-content: space-between; align-items: center; font-size: 16px; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--outline); }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+    .error { color: var(--red); font-size: 13px; }
+    .muted { color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="brand">COURTPULSE LIVE</div>
+        <div class="subtitle">Read-Only Web Mode · No Sign-In Required</div>
+      </div>
+      <div id="statusPill" class="pill"><span class="dot"></span><span>IDLE</span></div>
+    </header>
+
+    <section class="card">
+      <div class="controls">
+        <input id="roomInput" type="text" maxlength="10" placeholder="Enter Room Code (e.g. CP4K9X)" />
+        <button id="watchBtn" type="button">Watch Live</button>
+        <button id="configBtn" type="button" class="secondary">Settings</button>
+      </div>
+      <div id="configPanel" style="display:none; flex-direction:column; gap:8px;">
+        <div class="muted">Pre-configure these constants in <code>index.html</code> before hosting, or paste them here for testing.</div>
+        <input id="urlInput" type="url" placeholder="Supabase URL (https://YOUR_PROJECT_REF.supabase.co)" />
+        <input id="keyInput" type="text" placeholder="Supabase Anon Public Key" />
+      </div>
+      <div id="errorText" class="error"></div>
+    </section>
+
+    <main id="contentArea"></main>
+  </div>
+
+  <script>
+    // Replace these defaults before deploying to Netlify / Vercel / GitHub Pages
+    const DEFAULT_SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+
+    const roomInput = document.getElementById("roomInput");
+    const urlInput = document.getElementById("urlInput");
+    const keyInput = document.getElementById("keyInput");
+    const configPanel = document.getElementById("configPanel");
+    const statusPill = document.getElementById("statusPill");
+    const errorText = document.getElementById("errorText");
+    const contentArea = document.getElementById("contentArea");
+
+    let activeCode = "";
+    let activeTab = "courts";
+    let pollTimer = null;
+
+    urlInput.value = localStorage.getItem("cp_sb_url") || DEFAULT_SUPABASE_URL;
+    keyInput.value = localStorage.getItem("cp_sb_key") || DEFAULT_SUPABASE_ANON_KEY;
+
+    document.getElementById("configBtn").addEventListener("click", () => {
+      configPanel.style.display = configPanel.style.display === "none" ? "flex" : "none";
+    });
+
+    function sanitizeCode(raw) {
+      return (raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
+    }
+
+    function clearEl(el) {
+      while (el.firstChild) el.removeChild(el.firstChild);
+    }
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+
+    function setStatus(label, cssClass) {
+      clearEl(statusPill);
+      statusPill.className = "pill " + (cssClass || "");
+      statusPill.appendChild(el("span", "dot"));
+      statusPill.appendChild(el("span", "", label));
+    }
+
+    function isConfigured() {
+      const url = urlInput.value.trim();
+      const key = keyInput.value.trim();
+      return url.startsWith("https://") && !url.includes("YOUR_PROJECT_REF") &&
+             key.length > 10 && !key.includes("YOUR_SUPABASE_ANON_KEY");
+    }
+
+    async function fetchRoom(code) {
+      errorText.textContent = "";
+      if (!isConfigured()) {
+        setStatus("SETUP NEEDED", "");
+        errorText.textContent = "Open Settings and enter your Supabase URL and Anon Key (or set them in index.html).";
+        return;
+      }
+      const base = urlInput.value.trim().replace(/\/+$/, "");
+      const anon = keyInput.value.trim();
+      localStorage.setItem("cp_sb_url", base);
+      localStorage.setItem("cp_sb_key", anon);
+
+      try {
+        const res = await fetch(
+          base + "/rest/v1/live_rooms?room_code=eq." + encodeURIComponent(code) + "&select=snapshot_json&limit=1",
+          { headers: { apikey: anon, Authorization: "Bearer " + anon } }
+        );
+        if (!res.ok) {
+          throw new Error("Could not reach room (HTTP " + res.status + ")");
+        }
+        const rows = await res.json();
+        if (!rows || rows.length === 0) {
+          setStatus("NOT FOUND", "");
+          errorText.textContent = "Room " + code + " was not found.";
+          return;
+        }
+        renderSnapshot(rows[0].snapshot_json);
+      } catch (err) {
+        setStatus("OFFLINE", "");
+        errorText.textContent = err.message || "Network error";
+      }
+    }
+
+    function renderSnapshot(snap) {
+      if (!snap) return;
+      const isDone = snap.status === "COMPLETED";
+      setStatus(isDone ? "FINAL" : "LIVE · 4S SYNC", isDone ? "done" : "live");
+      clearEl(contentArea);
+
+      const headerCard = el("section", "card");
+      const titleRow = el("div", "row-top");
+      titleRow.appendChild(el("span", "", [snap.sport, snap.subtitle, snap.partnerMode].filter(Boolean).join(" · ")));
+      titleRow.appendChild(el("span", "", "ROOM " + (snap.roomCode || activeCode)));
+      headerCard.appendChild(titleRow);
+      headerCard.appendChild(el("div", "team-name", snap.title || "Live Event"));
+      contentArea.appendChild(headerCard);
+
+      if (snap.roomType === "MATCH" && snap.matchDetail) {
+        const d = snap.matchDetail;
+        if (d.statusBanner) {
+          contentArea.appendChild(el("div", "banner", d.statusBanner));
+        }
+        const boxA = el("div", "score-box a");
+        const leftA = el("div");
+        leftA.appendChild(el("div", "team-name", d.teamA));
+        leftA.appendChild(el("div", "muted", (d.servingTeam === "TEAM_A" && !d.isMatchOver ? "SERVING · " : "") + "Games: " + d.gamesA));
+        boxA.appendChild(leftA);
+        boxA.appendChild(el("div", "big-score lime", d.scoreA));
+        contentArea.appendChild(boxA);
+
+        const boxB = el("div", "score-box b");
+        const leftB = el("div");
+        leftB.appendChild(el("div", "team-name", d.teamB));
+        leftB.appendChild(el("div", "muted", (d.servingTeam === "TEAM_B" && !d.isMatchOver ? "SERVING · " : "") + "Games: " + d.gamesB));
+        boxB.appendChild(leftB);
+        boxB.appendChild(el("div", "big-score cyan", d.scoreB));
+        contentArea.appendChild(boxB);
+
+        const meta = el("div", "row-top");
+        meta.appendChild(el("span", "", "SETS " + (d.setsSummary || "0-0")));
+        meta.appendChild(el("span", "", d.progressText || ""));
+        contentArea.appendChild(meta);
+        return;
+      }
+
+      const eventCard = el("section", "card");
+      const tabs = el("div", "tabs");
+      [
+        ["courts", "Courts"],
+        ["standings", "Standings"],
+        ["brackets", "Bracket"]
+      ].forEach(([key, label]) => {
+        const btn = el("button", "tab" + (activeTab === key ? " active" : ""), label);
+        btn.type = "button";
+        btn.addEventListener("click", () => {
+          activeTab = key;
+          renderSnapshot(snap);
+        });
+        tabs.appendChild(btn);
+      });
+      eventCard.appendChild(tabs);
+
+      if (activeTab === "courts" || activeTab === "brackets") {
+        const list = activeTab === "courts" ? (snap.courts || []) : (snap.brackets || []);
+        if (!list.length) {
+          eventCard.appendChild(el("div", "muted", activeTab === "courts" ? "No court fixtures published yet." : "Bracket not seeded yet."));
+        } else {
+          list.forEach((f) => {
+            const c = el("div", "row-card");
+            const top = el("div", "row-top");
+            top.appendChild(el("span", "", f.label || ""));
+            top.appendChild(el("span", f.status === "LIVE" ? "amber" : "", f.status || ""));
+            c.appendChild(top);
+
+            const lineA = el("div", "match-line");
+            lineA.appendChild(el("span", f.winnerSide === "TEAM_A" ? "lime" : "", f.sideA || ""));
+            lineA.appendChild(el("span", f.winnerSide === "TEAM_A" ? "lime" : "", f.scoreA || "-"));
+            c.appendChild(lineA);
+
+            const lineB = el("div", "match-line");
+            lineB.appendChild(el("span", f.winnerSide === "TEAM_B" ? "cyan" : "", f.sideB || ""));
+            lineB.appendChild(el("span", f.winnerSide === "TEAM_B" ? "cyan" : "", f.scoreB || "-"));
+            c.appendChild(lineB);
+            eventCard.appendChild(c);
+          });
+        }
+      } else {
+        const rows = snap.standings || [];
+        if (!rows.length) {
+          eventCard.appendChild(el("div", "muted", "No standings yet."));
+        } else {
+          const table = el("table");
+          const thead = el("thead");
+          const hr = el("tr");
+          ["#", "Player / Team", "W-D-L", "Diff", "Pts"].forEach((h, i) => {
+            hr.appendChild(el("th", i >= 2 ? "num" : "", h));
+          });
+          thead.appendChild(hr);
+          table.appendChild(thead);
+
+          const tbody = el("tbody");
+          rows.forEach((r) => {
+            const tr = el("tr");
+            tr.appendChild(el("td", r.rank <= 3 ? "amber" : "", "#" + r.rank));
+            tr.appendChild(el("td", "", (r.groupName ? r.groupName + " · " : "") + r.name));
+            tr.appendChild(el("td", "num", r.wins + "-" + r.draws + "-" + r.losses));
+            tr.appendChild(el("td", "num", r.diff >= 0 ? "+" + r.diff : String(r.diff)));
+            tr.appendChild(el("td", "num lime", String(r.score)));
+            tbody.appendChild(tr);
+          });
+          table.appendChild(tbody);
+          eventCard.appendChild(table);
+        }
+      }
+      contentArea.appendChild(eventCard);
+    }
+
+    function startWatch(raw) {
+      const code = sanitizeCode(raw);
+      if (code.length < 4) {
+        errorText.textContent = "Enter a valid room code (at least 4 characters).";
+        return;
+      }
+      activeCode = code;
+      roomInput.value = code;
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set("room", code);
+      window.history.replaceState({}, "", nextUrl.toString());
+      if (pollTimer) clearInterval(pollTimer);
+      fetchRoom(code);
+      pollTimer = setInterval(() => fetchRoom(code), 4000);
+    }
+
+    document.getElementById("watchBtn").addEventListener("click", () => startWatch(roomInput.value));
+    roomInput.addEventListener("keydown", (e) => { if (e.key === "Enter") startWatch(roomInput.value); });
+
+    const params = new URLSearchParams(window.location.search);
+    const initialRoom = sanitizeCode(params.get("room"));
+    if (initialRoom) startWatch(initialRoom);
+  </script>
+</body>
+</html>

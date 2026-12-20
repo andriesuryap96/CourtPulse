@@ -2,6 +2,8 @@
     <string name="app_name">CourtPulse</string>
     <string name="hero_tagline">Tennis &amp; Padel Scoreboard</string>
     <string name="nav_play">Play</string>
+    <string name="nav_events">Events</string>
+    <string name="nav_players">Players</string>
     <string name="nav_history">History</string>
     <string name="nav_rules">Rules</string>
     <string name="cd_back">Navigate back</string>
@@ -17,6 +19,8 @@
     <string name="cd_delete_match">Delete saved match</string>
     <string name="cd_serve_indicator">Serving</string>
     <string name="cd_pause_timer">Pause or resume timer</string>
+    <string name="cd_voice_toggle">Toggle voice score announcements</string>
+    <string name="cd_watch_live">Watch live room code</string>
     <string name="empty_history_title">No matches logged yet</string>
     <string name="empty_history_subtitle">Start a Tennis or Padel match and your full stats, momentum, and scores will be saved right here on your device.</string>
 </resources>

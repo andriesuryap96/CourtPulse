@@ -38,13 +38,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SportsTennis
 import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.VoiceOverOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -70,10 +75,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import com.example.util.VoiceAnnouncer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
@@ -105,8 +112,11 @@ fun LiveMatchScreen(
     onOpenSummary: (Long) -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val view = LocalView.current
     val haptics = LocalHapticFeedback.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val voiceAnnouncer = remember(context) { VoiceAnnouncer(context) }
 
     var showStatsSheet by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
@@ -114,9 +124,29 @@ fun LiveMatchScreen(
     var showEndEarlyConfirm by remember { mutableStateOf(false) }
     var activePulseTeam by remember { mutableStateOf<TeamSide?>(null) }
 
+    DisposableEffect(Unit) {
+        onDispose { voiceAnnouncer.shutdown() }
+    }
+
     DisposableEffect(state.config.keepScreenOn) {
         view.keepScreenOn = state.config.keepScreenOn
         onDispose { view.keepScreenOn = false }
+    }
+
+    LaunchedEffect(state.voiceCue?.id) {
+        val cue = state.voiceCue ?: return@LaunchedEffect
+        if (cue.isFault) {
+            voiceAnnouncer.announceFault(cue.isDoubleFault)
+        } else {
+            voiceAnnouncer.announceScore(state.config, state.snapshot, cue.lastWinner)
+        }
+    }
+
+    LaunchedEffect(state.liveMessage) {
+        state.liveMessage?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearLiveMessage()
+        }
     }
 
     LaunchedEffect(state.pulseTick) {
@@ -194,6 +224,8 @@ fun LiveMatchScreen(
                         showOverflowMenu = showOverflowMenu,
                         onDismissMenu = { showOverflowMenu = false },
                         onSwitchServer = viewModel::switchInitialServer,
+                        onToggleVoice = viewModel::toggleVoiceAnnouncements,
+                        onGoLive = viewModel::goLiveMatch,
                         onResetClick = { showResetConfirm = true },
                         onEndEarlyClick = { showEndEarlyConfirm = true }
                     )
@@ -253,6 +285,8 @@ fun LiveMatchScreen(
                         showOverflowMenu = showOverflowMenu,
                         onDismissMenu = { showOverflowMenu = false },
                         onSwitchServer = viewModel::switchInitialServer,
+                        onToggleVoice = viewModel::toggleVoiceAnnouncements,
+                        onGoLive = viewModel::goLiveMatch,
                         onResetClick = { showResetConfirm = true },
                         onEndEarlyClick = { showEndEarlyConfirm = true }
                     )
@@ -293,6 +327,13 @@ fun LiveMatchScreen(
                 )
             }
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 12.dp, start = 16.dp, end = 16.dp)
+        )
     }
 
     if (showStatsSheet) {
@@ -702,6 +743,8 @@ private fun PortraitControlBar(
     showOverflowMenu: Boolean,
     onDismissMenu: () -> Unit,
     onSwitchServer: () -> Unit,
+    onToggleVoice: () -> Unit,
+    onGoLive: () -> Unit,
     onResetClick: () -> Unit,
     onEndEarlyClick: () -> Unit
 ) {
@@ -793,7 +836,11 @@ private fun PortraitControlBar(
                         }
                         MatchOverflowMenu(
                             expanded = showOverflowMenu,
+                            voiceEnabled = state.config.voiceAnnouncements,
+                            liveRoomCode = state.config.liveRoomCode,
                             onDismiss = onDismissMenu,
+                            onToggleVoice = onToggleVoice,
+                            onGoLive = onGoLive,
                             onSwitchServer = onSwitchServer,
                             onEndEarly = onEndEarlyClick,
                             onReset = onResetClick
@@ -900,6 +947,8 @@ private fun LandscapeControlRail(
     showOverflowMenu: Boolean,
     onDismissMenu: () -> Unit,
     onSwitchServer: () -> Unit,
+    onToggleVoice: () -> Unit,
+    onGoLive: () -> Unit,
     onResetClick: () -> Unit,
     onEndEarlyClick: () -> Unit
 ) {
@@ -983,7 +1032,11 @@ private fun LandscapeControlRail(
                 }
                 MatchOverflowMenu(
                     expanded = showOverflowMenu,
+                    voiceEnabled = state.config.voiceAnnouncements,
+                    liveRoomCode = state.config.liveRoomCode,
                     onDismiss = onDismissMenu,
+                    onToggleVoice = onToggleVoice,
+                    onGoLive = onGoLive,
                     onSwitchServer = onSwitchServer,
                     onEndEarly = onEndEarlyClick,
                     onReset = onResetClick
@@ -1027,7 +1080,11 @@ private fun QuickTagChip(
 @Composable
 private fun MatchOverflowMenu(
     expanded: Boolean,
+    voiceEnabled: Boolean,
+    liveRoomCode: String?,
     onDismiss: () -> Unit,
+    onToggleVoice: () -> Unit,
+    onGoLive: () -> Unit,
     onSwitchServer: () -> Unit,
     onEndEarly: () -> Unit,
     onReset: () -> Unit
@@ -1037,6 +1094,21 @@ private fun MatchOverflowMenu(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
+        DropdownMenuItem(
+            text = { Text(if (voiceEnabled) "Voice Calls: ON" else "Voice Calls: OFF") },
+            leadingIcon = {
+                Icon(
+                    imageVector = if (voiceEnabled) Icons.Default.RecordVoiceOver else Icons.Default.VoiceOverOff,
+                    contentDescription = null
+                )
+            },
+            onClick = { onDismiss(); onToggleVoice() }
+        )
+        DropdownMenuItem(
+            text = { Text(if (liveRoomCode != null) "Sync Live Room ($liveRoomCode)" else "Broadcast Live Room") },
+            leadingIcon = { Icon(Icons.Default.LiveTv, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary) },
+            onClick = { onDismiss(); onGoLive() }
+        )
         DropdownMenuItem(
             text = { Text("Rotate / Fix Server") },
             leadingIcon = { Icon(Icons.Default.SportsTennis, contentDescription = null) },

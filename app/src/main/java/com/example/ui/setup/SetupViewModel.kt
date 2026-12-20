@@ -15,9 +15,11 @@ import com.example.model.Sport
 import com.example.model.TeamSide
 import com.example.model.TotalGamesTieRule
 import com.example.model.TotalPointsTieRule
+import com.example.data.local.PreferencesManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -28,7 +30,8 @@ data class SetupUiState(
 )
 
 class SetupViewModel(
-    private val repository: MatchRepository
+    private val repository: MatchRepository,
+    private val preferencesManager: PreferencesManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SetupUiState())
@@ -48,6 +51,10 @@ class SetupViewModel(
             config = finalConfig,
             selectedPresetId = matched?.id
         )
+        viewModelScope.launch {
+            val defaultVoice = preferencesManager.voiceDefaultEnabled.first()
+            _uiState.update { it.copy(config = it.config.copy(voiceAnnouncements = defaultVoice)) }
+        }
     }
 
     fun initializeFromConfig(config: MatchConfig) {
@@ -127,6 +134,8 @@ class SetupViewModel(
     fun setKeepScreenOn(enabled: Boolean) = updateConfig(clearPreset = false) { it.copy(keepScreenOn = enabled) }
     fun setHapticsEnabled(enabled: Boolean) = updateConfig(clearPreset = false) { it.copy(hapticsEnabled = enabled) }
     fun setChangeoverAlerts(enabled: Boolean) = updateConfig(clearPreset = false) { it.copy(changeoverAlerts = enabled) }
+    fun setMixedDoubles(enabled: Boolean) = updateConfig(clearPreset = false) { it.copy(isMixedDoubles = enabled) }
+    fun setVoiceAnnouncements(enabled: Boolean) = updateConfig(clearPreset = false) { it.copy(voiceAnnouncements = enabled) }
 
     private fun updateConfig(clearPreset: Boolean = true, transform: (MatchConfig) -> MatchConfig) {
         _uiState.update { state ->

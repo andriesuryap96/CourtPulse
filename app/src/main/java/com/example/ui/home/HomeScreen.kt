@@ -27,8 +27,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SportsTennis
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -78,10 +80,12 @@ fun HomeScreen(
     onResumeMatch: (Long) -> Unit,
     onOpenSummary: (Long) -> Unit,
     onOpenHistory: () -> Unit,
+    onWatchLiveRoom: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var confirmDiscardId by remember { mutableStateOf<Long?>(null) }
+    var showWatchDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -170,6 +174,10 @@ fun HomeScreen(
             }
 
             item {
+                WatchLiveShortcutCard(onClick = { showWatchDialog = true })
+            }
+
+            item {
                 SectionHeader(
                     title = "Recent Results",
                     modifier = Modifier.fillMaxWidth(),
@@ -231,6 +239,122 @@ fun HomeScreen(
             }
         )
     }
+
+    if (showWatchDialog) {
+        WatchLiveRoomDialog(
+            onDismiss = { showWatchDialog = false },
+            onWatch = { code ->
+                showWatchDialog = false
+                onWatchLiveRoom(code)
+            }
+        )
+    }
+}
+
+@Composable
+private fun WatchLiveShortcutCard(onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .testTag("watch_live_room_card"),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.4f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LiveTv,
+                        contentDescription = stringResource(R.string.cd_watch_live),
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column {
+                    Text(
+                        text = "Watch Live Room",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Enter a 6-character code to follow courts & brackets",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun WatchLiveRoomDialog(
+    onDismiss: () -> Unit,
+    onWatch: (String) -> Unit
+) {
+    var code by remember { mutableStateOf("") }
+    val sanitized = code.uppercase().filter { it.isLetterOrDigit() }.take(8)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = { Text("Watch Live Scoreboard") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "No sign-in needed. Enter the organizer's room code (e.g. CP4K9X).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = sanitized,
+                    onValueChange = { code = it },
+                    label = { Text("Room Code") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("watch_room_code_input")
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onWatch(sanitized) },
+                enabled = sanitized.length >= 4,
+                modifier = Modifier.testTag("watch_room_confirm_button")
+            ) {
+                Text("Watch Live")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable

@@ -684,7 +684,11 @@ object ScoringEngine {
         if (state.isTotalPointsDecidingExtra) return "SUDDEN DEATH · NEXT POINT WINS"
         if (isDeciding) {
             val tag = if (config.deuceRule == DeuceRule.STAR_POINT) "STAR POINT ★" else "GOLDEN POINT"
-            return "$tag · RECEIVER PICKS SIDE"
+            return if (config.isMixedDoubles) {
+                "$tag · SAME-GENDER RECEIVER"
+            } else {
+                "$tag · RECEIVER PICKS SIDE"
+            }
         }
         if (!state.inTiebreak && !config.matchMode.isPointsOnly && deuceNum > 0) {
             return when (config.deuceRule) {

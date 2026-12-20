@@ -535,6 +535,20 @@ fun SetupScreen(
                             checked = config.changeoverAlerts,
                             onCheckedChange = viewModel::setChangeoverAlerts
                         )
+                        PreferenceToggleRow(
+                            title = "Voice score announcements",
+                            subtitle = "Speak points, faults, and deciding points offline",
+                            checked = config.voiceAnnouncements,
+                            onCheckedChange = viewModel::setVoiceAnnouncements
+                        )
+                        if (config.isDoubles) {
+                            PreferenceToggleRow(
+                                title = "Mixed doubles rule",
+                                subtitle = "Show same-gender receiver cue on Golden / Star Points",
+                                checked = config.isMixedDoubles,
+                                onCheckedChange = viewModel::setMixedDoubles
+                            )
+                        }
                     }
                 }
             }

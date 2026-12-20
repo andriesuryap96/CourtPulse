@@ -111,7 +111,19 @@ data class MatchConfig(
     val initialServerIndexB: Int = 0,
     val keepScreenOn: Boolean = true,
     val hapticsEnabled: Boolean = true,
-    val changeoverAlerts: Boolean = true
+    val changeoverAlerts: Boolean = true,
+    val isMixedDoubles: Boolean = false,
+    val voiceAnnouncements: Boolean = false,
+    val teamAPlayer1Gender: String = "UNSPECIFIED",
+    val teamAPlayer2Gender: String = "UNSPECIFIED",
+    val teamBPlayer1Gender: String = "UNSPECIFIED",
+    val teamBPlayer2Gender: String = "UNSPECIFIED",
+    val linkedPlayerA1Id: Long? = null,
+    val linkedPlayerA2Id: Long? = null,
+    val linkedPlayerB1Id: Long? = null,
+    val linkedPlayerB2Id: Long? = null,
+    val eventFixtureId: Long? = null,
+    val liveRoomCode: String? = null
 ) {
     fun displayName(team: TeamSide): String =
         if (team == TeamSide.TEAM_A) teamAName.ifBlank { "Team A" } else teamBName.ifBlank { "Team B" }
